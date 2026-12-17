@@ -36,8 +36,38 @@ function parseClientUrl(value) {
 }
 
 export function loadConfig(env = process.env) {
+  const supabaseVariables = [
+    'SUPABASE_URL',
+    'SUPABASE_PUBLISHABLE_KEY',
+    'SUPABASE_SECRET_KEY',
+  ]
+  const missingSupabaseVariables = supabaseVariables.filter(
+    (name) => typeof env[name] !== 'string' || env[name].trim() === '',
+  )
+
+  if (missingSupabaseVariables.length > 0) {
+    throw new Error(
+      `Missing required environment variable(s): ${missingSupabaseVariables.join(', ')}`,
+    )
+  }
+
+  let supabaseUrl
+
+  try {
+    supabaseUrl = new URL(env.SUPABASE_URL)
+  } catch {
+    throw new Error('SUPABASE_URL must be a valid HTTP or HTTPS URL')
+  }
+
+  if (!['http:', 'https:'].includes(supabaseUrl.protocol)) {
+    throw new Error('SUPABASE_URL must be a valid HTTP or HTTPS URL')
+  }
+
   return {
     port: parsePort(env.PORT ?? DEFAULT_PORT),
     clientUrl: parseClientUrl(env.CLIENT_URL ?? DEFAULT_CLIENT_URL),
+    supabaseUrl: supabaseUrl.origin,
+    supabasePublishableKey: env.SUPABASE_PUBLISHABLE_KEY.trim(),
+    supabaseSecretKey: env.SUPABASE_SECRET_KEY.trim(),
   }
 }
