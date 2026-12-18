@@ -2,6 +2,17 @@ import { supabase } from './supabase.js'
 
 const DEFAULT_API_URL = 'http://localhost:4000'
 
+export async function readApiResponse(response) {
+  const body =
+    response.status === 204 ? null : await response.json().catch(() => null)
+
+  if (!response.ok) {
+    throw new Error(body?.error || `Request failed (${response.status}).`)
+  }
+
+  return body
+}
+
 function getApiUrl(path) {
   const baseUrl = new URL(import.meta.env.VITE_API_URL || DEFAULT_API_URL)
   const requestUrl = new URL(path, `${baseUrl.origin}/`)

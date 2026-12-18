@@ -16,6 +16,7 @@ const config = {
   supabasePublishableKey: 'test-publishable-key',
   supabaseSecretKey: 'test-secret-key',
   firecrawlApiKey: 'test-firecrawl-key',
+  cronSecret: 'test-cron-secret',
 }
 
 class TestDatabase {

@@ -6,34 +6,10 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Link, Route, Routes } from 'react-router'
-import { apiRequest } from './lib/api.js'
+import PriceHistoryChart from './components/PriceHistoryChart.jsx'
+import { apiRequest, readApiResponse } from './lib/api.js'
+import { formatPrice } from './lib/price-history.js'
 import { supabase } from './lib/supabase.js'
-
-async function readApiResponse(response) {
-  const body =
-    response.status === 204 ? null : await response.json().catch(() => null)
-
-  if (!response.ok) {
-    throw new Error(body?.error || `Request failed (${response.status}).`)
-  }
-
-  return body
-}
-
-function formatPrice(price, currency) {
-  const numericPrice = Number(price)
-
-  if (!Number.isFinite(numericPrice)) return `${currency} ${price}`
-
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency,
-    }).format(numericPrice)
-  } catch {
-    return `${currency} ${numericPrice.toFixed(2)}`
-  }
-}
 
 function SignInModal({
   error,
@@ -600,6 +576,12 @@ function HomePage({
                             : 'Delete'}
                         </button>
                       </div>
+                      <PriceHistoryChart
+                        key={product.id}
+                        productId={product.id}
+                        productName={product.name}
+                        currency={product.currency}
+                      />
                     </div>
                   </article>
                 </li>

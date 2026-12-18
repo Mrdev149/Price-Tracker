@@ -13,12 +13,14 @@ const config = {
   supabasePublishableKey: 'test-publishable-key',
   supabaseSecretKey: 'test-secret-key',
   firecrawlApiKey: 'test-firecrawl-key',
+  cronSecret: 'test-cron-secret',
 }
 const supabaseEnv = {
   SUPABASE_URL: 'https://project.example.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
   SUPABASE_SECRET_KEY: 'test-secret-key',
   FIRECRAWL_API_KEY: 'test-firecrawl-key',
+  CRON_SECRET: 'test-cron-secret',
 }
 
 async function withServer(run) {
@@ -125,6 +127,7 @@ test('loads defaults and validates server configuration', () => {
     supabasePublishableKey: 'test-publishable-key',
     supabaseSecretKey: 'test-secret-key',
     firecrawlApiKey: 'test-firecrawl-key',
+    cronSecret: 'test-cron-secret',
   })
   assert.throws(() => loadConfig({ ...supabaseEnv, PORT: '70000' }), /PORT/)
   assert.throws(
@@ -137,11 +140,15 @@ test('loads defaults and validates server configuration', () => {
   )
   assert.throws(
     () => loadConfig({}),
-    /SUPABASE_URL.*SUPABASE_PUBLISHABLE_KEY.*SUPABASE_SECRET_KEY.*FIRECRAWL_API_KEY/,
+    /SUPABASE_URL.*SUPABASE_PUBLISHABLE_KEY.*SUPABASE_SECRET_KEY.*FIRECRAWL_API_KEY.*CRON_SECRET/,
   )
   assert.throws(
     () => loadConfig({ ...supabaseEnv, FIRECRAWL_API_KEY: ' ' }),
     /FIRECRAWL_API_KEY/,
+  )
+  assert.throws(
+    () => loadConfig({ ...supabaseEnv, CRON_SECRET: ' ' }),
+    /CRON_SECRET/,
   )
   assert.throws(
     () => loadConfig({ ...supabaseEnv, SUPABASE_URL: 'not-a-url' }),

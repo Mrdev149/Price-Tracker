@@ -41,6 +41,7 @@ export function loadConfig(env = process.env) {
     'SUPABASE_PUBLISHABLE_KEY',
     'SUPABASE_SECRET_KEY',
     'FIRECRAWL_API_KEY',
+    'CRON_SECRET',
   ]
   const missingVariables = requiredVariables.filter(
     (name) => typeof env[name] !== 'string' || env[name].trim() === '',
@@ -71,5 +72,6 @@ export function loadConfig(env = process.env) {
     supabasePublishableKey: env.SUPABASE_PUBLISHABLE_KEY.trim(),
     supabaseSecretKey: env.SUPABASE_SECRET_KEY.trim(),
     firecrawlApiKey: env.FIRECRAWL_API_KEY.trim(),
+    cronSecret: env.CRON_SECRET.trim(),
   }
 }
