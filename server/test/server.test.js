@@ -11,6 +11,7 @@ const supabaseEnv = {
   SUPABASE_URL: 'https://project.example.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
   SUPABASE_SECRET_KEY: 'test-secret-key',
+  FIRECRAWL_API_KEY: 'test-firecrawl-key',
 }
 
 async function withServer(run) {
@@ -112,11 +113,9 @@ test('loads defaults and validates server configuration', () => {
     supabaseUrl: 'https://project.example.supabase.co',
     supabasePublishableKey: 'test-publishable-key',
     supabaseSecretKey: 'test-secret-key',
+    firecrawlApiKey: 'test-firecrawl-key',
   })
-  assert.throws(
-    () => loadConfig({ ...supabaseEnv, PORT: '70000' }),
-    /PORT/,
-  )
+  assert.throws(() => loadConfig({ ...supabaseEnv, PORT: '70000' }), /PORT/)
   assert.throws(
     () =>
       loadConfig({
@@ -127,7 +126,11 @@ test('loads defaults and validates server configuration', () => {
   )
   assert.throws(
     () => loadConfig({}),
-    /SUPABASE_URL.*SUPABASE_PUBLISHABLE_KEY.*SUPABASE_SECRET_KEY/,
+    /SUPABASE_URL.*SUPABASE_PUBLISHABLE_KEY.*SUPABASE_SECRET_KEY.*FIRECRAWL_API_KEY/,
+  )
+  assert.throws(
+    () => loadConfig({ ...supabaseEnv, FIRECRAWL_API_KEY: ' ' }),
+    /FIRECRAWL_API_KEY/,
   )
   assert.throws(
     () => loadConfig({ ...supabaseEnv, SUPABASE_URL: 'not-a-url' }),
@@ -151,10 +154,9 @@ function createAuthResponse() {
 }
 
 test('auth middleware rejects a missing bearer token', async () => {
-  const middleware = createAuthMiddleware(
-    loadConfig(supabaseEnv),
-    { verifyAccessToken: assert.fail },
-  )
+  const middleware = createAuthMiddleware(loadConfig(supabaseEnv), {
+    verifyAccessToken: assert.fail,
+  })
   const response = createAuthResponse()
 
   await middleware({ get: () => undefined }, response, assert.fail)
@@ -169,11 +171,7 @@ test('auth middleware rejects an invalid bearer token', async () => {
   })
   const response = createAuthResponse()
 
-  await middleware(
-    { get: () => 'Bearer invalid-token' },
-    response,
-    assert.fail,
-  )
+  await middleware({ get: () => 'Bearer invalid-token' }, response, assert.fail)
 
   assert.equal(response.statusCode, 401)
   assert.deepEqual(response.body, { error: 'Unauthorized' })
