@@ -14,6 +14,8 @@ const config = {
   supabaseSecretKey: 'test-secret-key',
   firecrawlApiKey: 'test-firecrawl-key',
   cronSecret: 'test-cron-secret',
+  resendApiKey: 'test-resend-key',
+  resendFromEmail: 'onboarding@resend.dev',
 }
 const supabaseEnv = {
   SUPABASE_URL: 'https://project.example.supabase.co',
@@ -21,6 +23,7 @@ const supabaseEnv = {
   SUPABASE_SECRET_KEY: 'test-secret-key',
   FIRECRAWL_API_KEY: 'test-firecrawl-key',
   CRON_SECRET: 'test-cron-secret',
+  RESEND_API_KEY: 'test-resend-key',
 }
 
 async function withServer(run) {
@@ -128,6 +131,8 @@ test('loads defaults and validates server configuration', () => {
     supabaseSecretKey: 'test-secret-key',
     firecrawlApiKey: 'test-firecrawl-key',
     cronSecret: 'test-cron-secret',
+    resendApiKey: 'test-resend-key',
+    resendFromEmail: 'onboarding@resend.dev',
   })
   assert.throws(() => loadConfig({ ...supabaseEnv, PORT: '70000' }), /PORT/)
   assert.throws(
@@ -141,6 +146,10 @@ test('loads defaults and validates server configuration', () => {
   assert.throws(
     () => loadConfig({}),
     /SUPABASE_URL.*SUPABASE_PUBLISHABLE_KEY.*SUPABASE_SECRET_KEY.*FIRECRAWL_API_KEY.*CRON_SECRET/,
+  )
+  assert.throws(
+    () => loadConfig({ ...supabaseEnv, RESEND_API_KEY: ' ' }),
+    /RESEND_API_KEY/,
   )
   assert.throws(
     () => loadConfig({ ...supabaseEnv, FIRECRAWL_API_KEY: ' ' }),

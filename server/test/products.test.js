@@ -17,6 +17,8 @@ const config = {
   supabaseSecretKey: 'test-secret-key',
   firecrawlApiKey: 'test-firecrawl-key',
   cronSecret: 'test-cron-secret',
+  resendApiKey: 'test-resend-key',
+  resendFromEmail: 'onboarding@resend.dev',
 }
 
 class TestDatabase {

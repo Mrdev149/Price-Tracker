@@ -2,6 +2,7 @@ import 'dotenv/config'
 
 const DEFAULT_PORT = 4000
 const DEFAULT_CLIENT_URL = 'http://localhost:5173'
+const DEFAULT_RESEND_FROM_EMAIL = 'onboarding@resend.dev'
 
 function parsePort(value) {
   const port = Number(value)
@@ -42,6 +43,7 @@ export function loadConfig(env = process.env) {
     'SUPABASE_SECRET_KEY',
     'FIRECRAWL_API_KEY',
     'CRON_SECRET',
+    'RESEND_API_KEY',
   ]
   const missingVariables = requiredVariables.filter(
     (name) => typeof env[name] !== 'string' || env[name].trim() === '',
@@ -73,5 +75,7 @@ export function loadConfig(env = process.env) {
     supabaseSecretKey: env.SUPABASE_SECRET_KEY.trim(),
     firecrawlApiKey: env.FIRECRAWL_API_KEY.trim(),
     cronSecret: env.CRON_SECRET.trim(),
+    resendApiKey: env.RESEND_API_KEY.trim(),
+    resendFromEmail: (env.RESEND_FROM_EMAIL ?? DEFAULT_RESEND_FROM_EMAIL).trim(),
   }
 }

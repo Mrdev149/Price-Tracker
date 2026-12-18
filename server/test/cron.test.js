@@ -11,6 +11,8 @@ const config = {
   supabaseSecretKey: 'test-secret-key',
   firecrawlApiKey: 'test-firecrawl-key',
   cronSecret: 'test-cron-secret',
+  resendApiKey: 'test-resend-key',
+  resendFromEmail: 'onboarding@resend.dev',
 }
 
 async function withServer(run, dependencies = {}) {
@@ -228,4 +230,70 @@ test('checks products in bounded batches and continues after one failure', async
     failures.map(([product]) => product),
     ['product-1'],
   )
+})
+
+test('sends price-drop alerts without letting email failures stop checks', async () => {
+  const database = new MemorySupabase([
+    {
+      id: 'product-drop',
+      user_id: 'user-1',
+      url: 'https://shop.example/drop',
+      current_price: '10.00',
+      currency: 'USD',
+      name: 'Dropped product',
+      image_url: null,
+    },
+    {
+      id: 'product-rise',
+      user_id: 'user-2',
+      url: 'https://shop.example/rise',
+      current_price: '10.00',
+      currency: 'USD',
+      name: 'Rising product',
+      image_url: null,
+    },
+    {
+      id: 'product-other-drop',
+      user_id: 'user-3',
+      url: 'https://shop.example/other-drop',
+      current_price: '15.00',
+      currency: 'USD',
+      name: 'Another dropped product',
+      image_url: null,
+    },
+  ])
+  const alerts = []
+  const alertFailures = []
+  const service = createPriceCheckService({
+    supabase: database,
+    scrapeProduct: async (url) => ({
+      name: 'Updated product',
+      price: url.endsWith('/rise') ? 12 : 8,
+      currency: 'USD',
+      imageUrl: null,
+    }),
+    sendPriceDropAlert: async (alert) => {
+      alerts.push(alert)
+      if (alert.product.id === 'product-drop') throw new Error('Email failed')
+    },
+    onPriceDropAlertError: (product, error) =>
+      alertFailures.push([product.id, error.message]),
+  })
+
+  const result = await service.runPriceChecks()
+
+  assert.deepEqual(result, { checked: 3, changed: 3, failed: 0 })
+  assert.deepEqual(
+    alerts.map(({ product, oldPrice, newPrice }) => [
+      product.id,
+      oldPrice,
+      newPrice,
+    ]),
+    [
+      ['product-drop', 10, 8],
+      ['product-other-drop', 15, 8],
+    ],
+  )
+  assert.deepEqual(alertFailures, [['product-drop', 'Email failed']])
+  assert.equal(database.history.length, 3)
 })

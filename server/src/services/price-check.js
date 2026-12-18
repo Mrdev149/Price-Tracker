@@ -1,5 +1,6 @@
 const DEFAULT_BATCH_SIZE = 10
-const PRODUCT_FIELDS = 'id,url,name,current_price,currency,image_url'
+const PRODUCT_FIELDS =
+  'id,user_id,url,name,current_price,currency,image_url'
 
 function hasPriceChanged(product, scrapedProduct) {
   return (
@@ -20,8 +21,11 @@ export function createPriceCheckService({
   supabase,
   scrapeProduct,
   batchSize = DEFAULT_BATCH_SIZE,
+  sendPriceDropAlert = async () => {},
   onProductError = (product) =>
     console.error(`Price check failed for product ${product.id}`),
+  onPriceDropAlertError = (product) =>
+    console.error(`Price drop alert failed for product ${product.id}`),
 }) {
   if (!supabase || typeof supabase.from !== 'function') {
     throw new TypeError('A Supabase admin client is required')
@@ -36,6 +40,10 @@ export function createPriceCheckService({
   async function checkProduct(product) {
     const scrapedProduct = await scrapeProduct(product.url)
     const priceChanged = hasPriceChanged(product, scrapedProduct)
+    const oldPrice = Number(product.current_price)
+    const priceDropped =
+      product.currency === scrapedProduct.currency &&
+      scrapedProduct.price < oldPrice
 
     if (!priceChanged && !hasProductChanged(product, scrapedProduct))
       return false
@@ -64,6 +72,23 @@ export function createPriceCheckService({
         })
 
       if (historyError) throw new Error('Could not save checked product price')
+
+      if (priceDropped) {
+        try {
+          await sendPriceDropAlert({
+            product,
+            oldPrice,
+            newPrice: scrapedProduct.price,
+          })
+        } catch (error) {
+          try {
+            onPriceDropAlertError(product, error)
+          } catch {
+            // A reporting failure must not stop checks for other products.
+          }
+        }
+      }
+
       return true
     }
 

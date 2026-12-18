@@ -7,6 +7,7 @@ import { notFoundHandler } from './middleware/not-found.js'
 import { createAdminClient } from './lib/supabase.js'
 import { createCronRouter } from './routes/cron.js'
 import { createProductsRouter } from './routes/products.js'
+import { createEmailAlertService } from './services/email-alert.js'
 import { createFirecrawlService } from './services/firecrawl.js'
 import { createPriceCheckService } from './services/price-check.js'
 import healthRouter from './routes/health.js'
@@ -17,14 +18,27 @@ export function createApp(config, dependencies = {}) {
   const scrapeProduct =
     dependencies.scrapeProduct ??
     createFirecrawlService({ apiKey: config.firecrawlApiKey }).scrapeProduct
-  const runPriceChecks =
-    dependencies.runPriceChecks ??
-    createPriceCheckService({
-      supabase: dependencies.adminClient ?? createAdminClient(config),
+  let runPriceChecks = dependencies.runPriceChecks
+
+  if (!runPriceChecks) {
+    const adminClient = dependencies.adminClient ?? createAdminClient(config)
+    const sendPriceDropAlert =
+      dependencies.sendPriceDropAlert ??
+      createEmailAlertService({
+        adminClient,
+        apiKey: config.resendApiKey,
+        fromEmail: config.resendFromEmail,
+      }).sendPriceDropAlert
+
+    runPriceChecks = createPriceCheckService({
+      supabase: adminClient,
       scrapeProduct,
+      sendPriceDropAlert,
       onProductError: dependencies.onPriceCheckProductError,
+      onPriceDropAlertError: dependencies.onPriceDropAlertError,
       batchSize: dependencies.priceCheckBatchSize,
     }).runPriceChecks
+  }
 
   app.disable('x-powered-by')
   app.use(helmet())
