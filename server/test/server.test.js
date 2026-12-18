@@ -7,6 +7,13 @@ import { createAuthMiddleware } from '../src/middleware/auth.js'
 import { errorHandler } from '../src/middleware/error-handler.js'
 
 const clientUrl = 'http://localhost:5173'
+const config = {
+  clientUrl,
+  supabaseUrl: 'https://project.example.supabase.co',
+  supabasePublishableKey: 'test-publishable-key',
+  supabaseSecretKey: 'test-secret-key',
+  firecrawlApiKey: 'test-firecrawl-key',
+}
 const supabaseEnv = {
   SUPABASE_URL: 'https://project.example.supabase.co',
   SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
@@ -15,7 +22,11 @@ const supabaseEnv = {
 }
 
 async function withServer(run) {
-  const server = createApp({ clientUrl }).listen(0, '127.0.0.1')
+  const server = createApp(config, {
+    authenticate: (_request, response) =>
+      response.status(401).json({ error: 'Unauthorized' }),
+    scrapeProduct: async () => assert.fail('Unexpected product scrape'),
+  }).listen(0, '127.0.0.1')
   await once(server, 'listening')
 
   try {
