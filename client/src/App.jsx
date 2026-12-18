@@ -1,7 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, CircleDollarSign, Link as LinkIcon } from 'lucide-react'
+import {
+  ArrowRight,
+  CircleDollarSign,
+  Link as LinkIcon,
+  Trash2,
+} from 'lucide-react'
 import { Link, Route, Routes } from 'react-router'
+import { apiRequest } from './lib/api.js'
 import { supabase } from './lib/supabase.js'
+
+async function readApiResponse(response) {
+  const body =
+    response.status === 204 ? null : await response.json().catch(() => null)
+
+  if (!response.ok) {
+    throw new Error(body?.error || `Request failed (${response.status}).`)
+  }
+
+  return body
+}
+
+function formatPrice(price, currency) {
+  const numericPrice = Number(price)
+
+  if (!Number.isFinite(numericPrice)) return `${currency} ${price}`
+
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+    }).format(numericPrice)
+  } catch {
+    return `${currency} ${numericPrice.toFixed(2)}`
+  }
+}
 
 function SignInModal({
   error,
@@ -92,11 +124,14 @@ function HomePage({
   const [products, setProducts] = useState([])
   const [status, setStatus] = useState({ loading: true, error: '' })
   const [productUrl, setProductUrl] = useState('')
-  const [formMessage, setFormMessage] = useState('')
+  const [formFeedback, setFormFeedback] = useState({ type: '', message: '' })
+  const [isAddingProduct, setIsAddingProduct] = useState(false)
+  const [deletingProductId, setDeletingProductId] = useState('')
+  const [deleteError, setDeleteError] = useState('')
 
-  function handleProductSubmit(event) {
+  async function handleProductSubmit(event) {
     event.preventDefault()
-    setFormMessage('')
+    setFormFeedback({ type: '', message: '' })
 
     if (isSessionLoading) return
     if (!session) {
@@ -104,9 +139,66 @@ function HomePage({
       return
     }
 
-    setFormMessage(
-      'Product tracking will be available in the next step. Your link is ready to add.',
-    )
+    setIsAddingProduct(true)
+
+    try {
+      const response = await apiRequest('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: productUrl.trim() }),
+      })
+      const { product } = await readApiResponse(response)
+
+      setProducts((currentProducts) => [
+        product,
+        ...currentProducts.filter(
+          (currentProduct) => currentProduct.id !== product.id,
+        ),
+      ])
+      setProductUrl('')
+      setFormFeedback({
+        type: 'success',
+        message: 'Product added to your tracker.',
+      })
+    } catch (error) {
+      setFormFeedback({
+        type: 'error',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Unable to add this product.',
+      })
+    } finally {
+      setIsAddingProduct(false)
+    }
+  }
+
+  async function handleDeleteProduct(product) {
+    setDeleteError('')
+    if (!window.confirm(`Remove “${product.name}” from your tracker?`)) return
+
+    setDeletingProductId(product.id)
+
+    try {
+      const response = await apiRequest(
+        `/api/products/${encodeURIComponent(product.id)}`,
+        { method: 'DELETE' },
+      )
+      await readApiResponse(response)
+      setProducts((currentProducts) =>
+        currentProducts.filter(
+          (currentProduct) => currentProduct.id !== product.id,
+        ),
+      )
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to delete this product.',
+      )
+    } finally {
+      setDeletingProductId('')
+    }
   }
 
   useEffect(() => {
@@ -124,29 +216,13 @@ function HomePage({
       setProducts([])
       setStatus({ loading: true, error: '' })
 
-      if (!supabase) {
-        setStatus({
-          loading: false,
-          error:
-            'Supabase is not configured. Add the URL and publishable key to client/.env.',
-        })
-        return
-      }
-
       try {
-        const { data, error } = await supabase
-          .from('products')
-          .select('id, name, current_price, currency')
-          .order('created_at', { ascending: false })
+        const response = await apiRequest('/api/products')
+        const { products: loadedProducts } = await readApiResponse(response)
 
         if (!isMounted) return
 
-        if (error) {
-          setStatus({ loading: false, error: error.message })
-          return
-        }
-
-        setProducts(data ?? [])
+        setProducts(loadedProducts ?? [])
         setStatus({ loading: false, error: '' })
       } catch (error) {
         if (!isMounted) return
@@ -339,7 +415,7 @@ function HomePage({
                   name="url"
                   onChange={(event) => {
                     setProductUrl(event.target.value)
-                    setFormMessage('')
+                    setFormFeedback({ type: '', message: '' })
                   }}
                   placeholder="https://store.com/product"
                   required
@@ -349,19 +425,26 @@ function HomePage({
               </label>
               <button
                 className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#286344] px-7 font-semibold text-white transition hover:bg-[#1d4e34] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#286344] disabled:cursor-wait disabled:opacity-60"
-                disabled={isSessionLoading}
+                disabled={isSessionLoading || isAddingProduct}
                 type="submit"
               >
-                {isSessionLoading ? 'Getting ready…' : 'Track this price'}
+                {isSessionLoading
+                  ? 'Getting ready…'
+                  : isAddingProduct
+                    ? 'Adding product…'
+                    : 'Track this price'}
                 <ArrowRight aria-hidden="true" size={18} />
               </button>
             </form>
             <p className="mt-4 text-xs leading-5 text-[#789080]">
               Works with product links from your favorite stores.
             </p>
-            {formMessage && (
-              <p className="mt-4 text-sm text-[#39734f]" role="status">
-                {formMessage}
+            {formFeedback.message && (
+              <p
+                className={`mt-4 text-sm ${formFeedback.type === 'error' ? 'text-destructive' : 'text-[#39734f]'}`}
+                role={formFeedback.type === 'error' ? 'alert' : 'status'}
+              >
+                {formFeedback.message}
               </p>
             )}
           </div>
@@ -448,6 +531,12 @@ function HomePage({
             </p>
           )}
 
+          {deleteError && (
+            <p className="text-destructive" role="alert">
+              {deleteError}
+            </p>
+          )}
+
           {!isSessionLoading &&
             !status.loading &&
             !status.error &&
@@ -468,16 +557,51 @@ function HomePage({
             )}
 
           {products.length > 0 && (
-            <ul className="grid gap-4 sm:grid-cols-2">
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {products.map((product) => (
-                <li
-                  key={product.id}
-                  className="flex items-center justify-between gap-4 rounded-lg border bg-card p-5 text-card-foreground"
-                >
-                  <span className="font-medium">{product.name}</span>
-                  <span className="whitespace-nowrap text-muted-foreground">
-                    {product.currency} {product.current_price}
-                  </span>
+                <li key={product.id}>
+                  <article className="flex h-full flex-col gap-4 rounded-3xl border border-[#dce8da] bg-white p-5">
+                    {product.image_url && (
+                      <img
+                        alt=""
+                        className="h-44 w-full rounded-2xl bg-[#f7f8f5] object-contain"
+                        loading="lazy"
+                        src={product.image_url}
+                      />
+                    )}
+                    <div className="flex flex-1 flex-col gap-4">
+                      <div className="min-w-0">
+                        <h3 className="line-clamp-2 font-semibold">
+                          {product.name}
+                        </h3>
+                        <a
+                          className="mt-2 inline-flex text-sm text-[#39734f] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#286344]"
+                          href={product.url}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          View product
+                        </a>
+                      </div>
+                      <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#e6eee6] pt-4">
+                        <p className="text-lg font-semibold">
+                          {formatPrice(product.current_price, product.currency)}
+                        </p>
+                        <button
+                          aria-label={`Delete ${product.name}`}
+                          className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#e4c9c4] px-4 text-sm font-semibold text-[#9b493e] transition hover:bg-[#fff3f0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b493e] disabled:cursor-wait disabled:opacity-60"
+                          disabled={Boolean(deletingProductId)}
+                          onClick={() => handleDeleteProduct(product)}
+                          type="button"
+                        >
+                          <Trash2 aria-hidden="true" size={16} />
+                          {deletingProductId === product.id
+                            ? 'Deleting…'
+                            : 'Delete'}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
                 </li>
               ))}
             </ul>
