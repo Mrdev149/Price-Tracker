@@ -100,6 +100,7 @@ function HomePage({
   const [products, setProducts] = useState([])
   const [status, setStatus] = useState({ loading: true, error: '' })
   const [productUrl, setProductUrl] = useState('')
+  const [targetPrice, setTargetPrice] = useState('')
   const [formFeedback, setFormFeedback] = useState({ type: '', message: '' })
   const [isAddingProduct, setIsAddingProduct] = useState(false)
   const [deletingProductId, setDeletingProductId] = useState('')
@@ -121,7 +122,10 @@ function HomePage({
       const response = await apiRequest('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: productUrl.trim() }),
+        body: JSON.stringify({
+          url: productUrl.trim(),
+          targetPrice: targetPrice.trim() || null,
+        }),
       })
       const { product } = await readApiResponse(response)
 
@@ -132,6 +136,7 @@ function HomePage({
         ),
       ])
       setProductUrl('')
+      setTargetPrice('')
       setFormFeedback({
         type: 'success',
         message: 'Product added to your tracker.',
@@ -375,7 +380,7 @@ function HomePage({
               Paste a product page URL and keep its price on your radar.
             </p>
             <form
-              className="mt-7 flex flex-col gap-3 sm:flex-row"
+              className="mt-7 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end"
               onSubmit={handleProductSubmit}
             >
               <label className="relative flex min-h-14 min-w-0 flex-1 items-center">
@@ -399,6 +404,23 @@ function HomePage({
                   value={productUrl}
                 />
               </label>
+              <label className="flex flex-col gap-2 text-left text-sm font-medium text-[#557061]">
+                <span>Target price (optional)</span>
+                <input
+                  className="min-h-14 w-full rounded-2xl border border-[#dce5dc] bg-[#fbfcfa] px-4 text-base outline-none transition focus:border-[#6b9b77] focus:ring-4 focus:ring-[#e5f1e5]"
+                  id="product-target-price"
+                  min="0.01"
+                  name="targetPrice"
+                  onChange={(event) => {
+                    setTargetPrice(event.target.value)
+                    setFormFeedback({ type: '', message: '' })
+                  }}
+                  placeholder="e.g. 49.99"
+                  step="0.01"
+                  type="number"
+                  value={targetPrice}
+                />
+              </label>
               <button
                 className="inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-[#286344] px-7 font-semibold text-white transition hover:bg-[#1d4e34] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#286344] disabled:cursor-wait disabled:opacity-60"
                 disabled={isSessionLoading || isAddingProduct}
@@ -413,7 +435,8 @@ function HomePage({
               </button>
             </form>
             <p className="mt-4 text-xs leading-5 text-[#789080]">
-              Works with product links from your favorite stores.
+              Set a target in the product&apos;s currency to get one alert when
+              it is reached.
             </p>
             {formFeedback.message && (
               <p
@@ -560,9 +583,26 @@ function HomePage({
                         </a>
                       </div>
                       <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#e6eee6] pt-4">
-                        <p className="text-lg font-semibold">
-                          {formatPrice(product.current_price, product.currency)}
-                        </p>
+                        <div>
+                          <p className="text-lg font-semibold">
+                            {formatPrice(
+                              product.current_price,
+                              product.currency,
+                            )}
+                          </p>
+                          {product.target_price !== null &&
+                            product.target_price !== undefined && (
+                              <p className="mt-1 text-sm text-[#668071]">
+                                Target:{' '}
+                                {formatPrice(
+                                  product.target_price,
+                                  product.currency,
+                                )}
+                                {product.target_price_alerted_at &&
+                                  ' · reached'}
+                              </p>
+                            )}
+                        </div>
                         <button
                           aria-label={`Delete ${product.name}`}
                           className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#e4c9c4] px-4 text-sm font-semibold text-[#9b493e] transition hover:bg-[#fff3f0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b493e] disabled:cursor-wait disabled:opacity-60"
